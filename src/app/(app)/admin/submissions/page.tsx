@@ -73,20 +73,29 @@ export default async function AdminSubmissionsPage({
   const monthLabel = formatMonth(periodMonth);
   const thisPeriodMonth = currentPeriodMonth();
   const me = await requireSuperAdmin();
+  const gate = await getSubmissionGate();
+  // A closed month is fileable only inside the gate window (0084); otherwise
+  // the Super Admin's own hand-in stays on the current month.
+  const myPeriodMonth =
+    periodMonth !== thisPeriodMonth &&
+    gate.enabled &&
+    gate.startMonth !== null &&
+    periodMonth >= gate.startMonth.slice(0, 7) + "-01"
+      ? periodMonth
+      : thisPeriodMonth;
   // The grid and the Super Admin's own hand-in share the material types and
-  // (for the current month) the period lookup through per-render memoization.
-  const [data, gate, receivers, materials, myTargets, mySubmission] =
+  // the period lookup through per-render memoization.
+  const [data, receivers, materials, myTargets, mySubmission] =
     await Promise.all([
       getAdminSubmissionMonth(periodMonth, { page: one(sp.page) }),
-      getSubmissionGate(),
       listSuperAdmins(),
       getMaterialTypes(),
-      getMonthTargets(thisPeriodMonth),
-      getMyMonthSubmission(thisPeriodMonth, me.id),
+      getMonthTargets(myPeriodMonth),
+      getMyMonthSubmission(myPeriodMonth, me.id),
     ]);
 
-  // The Super Admin's own hand-in for the *current* month — a personal action,
-  // independent of which month the grid is showing.
+  // The Super Admin's own hand-in — the picked month when it is fileable,
+  // otherwise the current month.
   const myState = mySubmission.submission
     ? mySubmission.submission.status
     : "MISSING";
@@ -157,7 +166,12 @@ export default async function AdminSubmissionsPage({
                 initialReceivedById={
                   mySubmission.submission?.received_by ?? undefined
                 }
-                monthLabel={formatMonth(thisPeriodMonth)}
+                monthLabel={formatMonth(myPeriodMonth)}
+                periodMonth={
+                  myPeriodMonth === thisPeriodMonth
+                    ? undefined
+                    : myPeriodMonth.slice(0, 7)
+                }
                 mode={myMode}
                 trigger={
                   <Button variant="primary" size="sm">
