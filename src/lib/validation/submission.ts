@@ -30,6 +30,15 @@ export type SubmitMaterialSubmissionInput = z.infer<
   typeof submitMaterialSubmissionSchema
 >;
 
+export const submitSubmissionForMemberSchema =
+  submitMaterialSubmissionSchema.extend({
+    memberId: z.uuid(),
+    periodMonth: isoMonth,
+  });
+export type SubmitSubmissionForMemberInput = z.infer<
+  typeof submitSubmissionForMemberSchema
+>;
+
 export const confirmMemberSubmissionSchema = z.object({
   submissionId: z.uuid(),
   /** Omit to confirm the member's figures as-is; provide to adjust them. */

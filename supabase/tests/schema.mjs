@@ -2027,6 +2027,51 @@ await expect("confirming the owed month clears the debt", async () => {
   const r = await db.query(`select my_submission_debt() as m`);
   assert(r.rows.length === 0, `expected 0 owed months, got ${r.rows.length}`);
 });
+await asRole("authenticated", m1.id);
+await expectThrows("a member cannot fill in a submission for someone", () =>
+  db.query(
+    `select submit_submission_for_member($1, $2::jsonb, $3::date, $4::uuid)`,
+    [memberId.m1, subLines(1, 0, 0), beforeStart, memberId.admin],
+  ),
+);
+await asRole("authenticated", admin.id);
+await expect(
+  "Super Admin fills in any past month, confirmed at once",
+  async () => {
+    const r = await one(
+      `select * from submit_submission_for_member($1, $2::jsonb, $3::date, $4::uuid)`,
+      [memberId.m1, subLines(3, 0, 0), beforeStart, memberId.admin],
+    );
+    assert(r.status === "CONFIRMED", `status ${r.status}`);
+    const moves = await db.query(
+      `select quantity from inventory_movements where reference_id = $1`,
+      [r.id],
+    );
+    assert(
+      moves.rows.length === 1 && Number(moves.rows[0].quantity) === 3,
+      "stock was not posted once",
+    );
+  },
+);
+await expectThrows(
+  "cannot fill in over an existing submission",
+  () =>
+    db.query(
+      `select submit_submission_for_member($1, $2::jsonb, $3::date, $4::uuid)`,
+      [memberId.m1, subLines(1, 0, 0), beforeStart, memberId.admin],
+    ),
+  "already has a submission",
+);
+await expectThrows(
+  "cannot fill in a future month",
+  () =>
+    db.query(
+      `select submit_submission_for_member($1, $2::jsonb, $3::date, $4::uuid)`,
+      [memberId.m1, subLines(1, 0, 0), nextMonth, memberId.admin],
+    ),
+  "has not started",
+);
+await asRole("authenticated", m1.id);
 await expect("ordering works once every owed month is confirmed", async () => {
   const o = await one(`select * from create_order($1::jsonb, null)`, [
     gateOrder,

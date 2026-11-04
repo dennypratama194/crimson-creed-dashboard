@@ -10,6 +10,7 @@ import {
   rejectMemberSubmissionSchema,
   setSubmissionGateSchema,
   setSubmissionTargetsSchema,
+  submitSubmissionForMemberSchema,
 } from "@/lib/validation/submission";
 
 export type ActionResult<T = undefined> = {
@@ -17,6 +18,47 @@ export type ActionResult<T = undefined> = {
   error?: string;
   data?: T;
 };
+
+export async function submitSubmissionForMemberAction(
+  input: unknown,
+): Promise<ActionResult> {
+  await requireSuperAdmin();
+
+  const parsed = submitSubmissionForMemberSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error:
+        parsed.error.issues[0]?.message ?? "Check the amounts and try again.",
+    };
+  }
+
+  const { memberId, lines, note, periodMonth, receivedBy } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("submit_submission_for_member", {
+    p_member_id: memberId,
+    p_lines: lines.map((l) => ({
+      material_type_id: l.materialTypeId,
+      quantity: l.quantity,
+    })),
+    p_period_month: `${periodMonth}-01`,
+    p_received_by: receivedBy,
+    p_note: note?.trim() ? note.trim() : null,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error: rpcErrorMessage(error, "Could not file the submission."),
+    };
+  }
+
+  revalidatePath("/admin/submissions");
+  revalidatePath("/submissions");
+  revalidatePath("/dashboard");
+  revalidatePath("/orders/new");
+  return { ok: true };
+}
 
 export async function confirmMemberSubmissionAction(
   input: unknown,

@@ -169,6 +169,10 @@ file is wrong about process; fix the one that strayed.
   `member_dashboard()` returns `submissionWaitingOn` (0085, the same oldest
   MISSING / REJECTED owed month) so the dashboard nags about that month instead
   of the current one.
+  A Super Admin can **fill in another member's** month from the admin grid
+  (`submit_submission_for_member`, 0087; owner-agreed): any non-future month with
+  nothing filed or a REJECTED filing, CONFIRMED immediately. No other path
+  auto-approves.
   Do not add grace periods, auto-approval, or per-material owed logic without
   agreeing it first.
 - `items.stock_type` (Phase 18) splits the `items` table: `CATALOGUE` is the

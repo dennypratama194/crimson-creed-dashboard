@@ -1083,6 +1083,16 @@ export interface Database {
         };
         Returns: MemberSubmissionRow;
       };
+      submit_submission_for_member: {
+        Args: {
+          p_member_id: string;
+          p_lines: Json;
+          p_period_month: string;
+          p_received_by: string;
+          p_note?: string | null;
+        };
+        Returns: MemberSubmissionRow;
+      };
       confirm_member_submission: {
         Args: {
           p_submission_id: string;

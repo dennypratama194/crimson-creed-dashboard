@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { submitSubmissionForMemberAction } from "@/app/(app)/admin/submissions/actions";
 import { submitMaterialSubmissionAction } from "@/app/(app)/submissions/actions";
 
 export function SubmitMaterialsDialog({
@@ -37,6 +38,7 @@ export function SubmitMaterialsDialog({
   monthLabel,
   mode,
   periodMonth,
+  forMember,
   trigger,
 }: {
   materials: MaterialType[];
@@ -49,6 +51,8 @@ export function SubmitMaterialsDialog({
   mode: "submit" | "update" | "resubmit";
   /** `YYYY-MM` when submitting for a past debt month; omit for the current month. */
   periodMonth?: string;
+  /** Super Admin filling in for this member; needs `periodMonth`. Confirms on save. */
+  forMember?: { id: string; name: string };
   trigger: ReactNode;
 }) {
   const noteId = useId();
@@ -100,30 +104,45 @@ export function SubmitMaterialsDialog({
     }
 
     if (!receivedBy) {
-      setError("Choose who received your submission.");
+      setError(
+        forMember
+          ? "Choose who received the submission."
+          : "Choose who received your submission.",
+      );
       return;
     }
 
     startTransition(async () => {
-      const result = await submitMaterialSubmissionAction({
+      const payload = {
         lines,
         note: note.trim() || null,
         periodMonth: periodMonth ?? null,
         receivedBy,
-      });
+      };
+      const result = forMember
+        ? await submitSubmissionForMemberAction({
+            ...payload,
+            memberId: forMember.id,
+          })
+        : await submitMaterialSubmissionAction(payload);
       if (!result.ok) {
-        const message = result.error ?? "Could not send your submission.";
+        const message = result.error ?? "Could not send the submission.";
         setError(message);
         toast.error(message);
         return;
       }
       setOpen(false);
-      toast.success("Submitted — a Super Admin will confirm it.");
+      toast.success(
+        forMember
+          ? `Filed and confirmed for ${forMember.name}.`
+          : "Submitted — a Super Admin will confirm it.",
+      );
     });
   }
 
-  const title =
-    mode === "submit"
+  const title = forMember
+    ? `Fill in ${forMember.name}'s ${monthLabel} submission`
+    : mode === "submit"
       ? `Submit materials for ${monthLabel}`
       : mode === "resubmit"
         ? `Resubmit for ${monthLabel}`
@@ -142,7 +161,9 @@ export function SubmitMaterialsDialog({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Enter how much of each you handed in. Leave a field blank for none.
+            {forMember
+              ? "Enter how much they handed in. Leave a field blank for none. This confirms it right away and adds it to stock."
+              : "Enter how much of each you handed in. Leave a field blank for none."}
           </DialogDescription>
         </DialogHeader>
 
@@ -179,7 +200,11 @@ export function SubmitMaterialsDialog({
             <Label htmlFor={receivedById}>Received by</Label>
             <Select value={receivedBy} onValueChange={setReceivedBy}>
               <SelectTrigger id={receivedById} aria-label="Received by">
-                <SelectValue placeholder="Who took your hand-in" />
+                <SelectValue
+                  placeholder={
+                    forMember ? "Who took the hand-in" : "Who took your hand-in"
+                  }
+                />
               </SelectTrigger>
               <SelectContent>
                 {receivers.map((r) => (
@@ -218,7 +243,11 @@ export function SubmitMaterialsDialog({
             </Button>
           </DialogClose>
           <Button onClick={submit} disabled={pending}>
-            {pending ? "Sending…" : "Send submission"}
+            {pending
+              ? "Sending…"
+              : forMember
+                ? "File and confirm"
+                : "Send submission"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -85,13 +85,14 @@ export default async function AdminSubmissionsPage({
       : thisPeriodMonth;
   // The grid and the Super Admin's own hand-in share the material types and
   // the period lookup through per-render memoization.
-  const [data, receivers, materials, myTargets, mySubmission] =
+  const [data, receivers, materials, myTargets, mySubmission, monthTargets] =
     await Promise.all([
       getAdminSubmissionMonth(periodMonth, { page: one(sp.page) }),
       listSuperAdmins(),
       getMaterialTypes(),
       getMonthTargets(myPeriodMonth),
       getMyMonthSubmission(myPeriodMonth, me.id),
+      getMonthTargets(periodMonth),
     ]);
 
   // The Super Admin's own hand-in — the picked month when it is fileable,
@@ -327,11 +328,27 @@ export default async function AdminSubmissionsPage({
                               </Button>
                             }
                           />
-                        ) : row.status === "REJECTED" ? (
-                          <span className="text-xs text-muted-foreground">
-                            Awaiting resubmit
-                          </span>
-                        ) : null}
+                        ) : (
+                          <SubmitMaterialsDialog
+                            materials={materials}
+                            targets={monthTargets}
+                            initialQuantities={row.quantities}
+                            receivers={receiverOptions}
+                            initialReceivedById={me.id}
+                            monthLabel={monthLabel}
+                            mode="submit"
+                            periodMonth={monthParam}
+                            forMember={{
+                              id: row.memberId,
+                              name: row.memberName,
+                            }}
+                            trigger={
+                              <Button variant="ghost" size="sm">
+                                Fill in
+                              </Button>
+                            }
+                          />
+                        )}
                       </TableCell>
                     </TableRow>
                   );
