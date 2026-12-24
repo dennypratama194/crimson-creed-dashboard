@@ -3624,6 +3624,45 @@ await expect("0056–0058 re-apply cleanly (isolated database)", async () => {
     await scratch.close();
   }
 });
+await expect("0089 removes the overloads production kept", async () => {
+  const scratch = await PGlite.create();
+  try {
+    await bootstrapAuthStub(scratch);
+    for (const file of files.filter((f) => f < "0089")) {
+      await scratch.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
+    }
+    // Production's drift: 0053 and 0055 ran there without their drops.
+    await scratch.exec(`
+      create function public.submit_material_submission(
+        p_lines jsonb, p_note text default null, p_period_month date default null
+      ) returns void language sql as 'select null::void';
+      create function public.record_order_payment(
+        p_order_id uuid, p_note text default null
+      ) returns void language sql as 'select null::void';
+    `);
+    const signatures = async () =>
+      (
+        await scratch.query(
+          `select p.oid::regprocedure::text sig from pg_proc p
+           where p.pronamespace = 'public'::regnamespace
+             and p.proname in ('submit_material_submission', 'record_order_payment')
+           order by 1`,
+        )
+      ).rows.map((r) => r.sig);
+    const before = await signatures();
+    assert(before.length === 4, `drift not reproduced: ${before}`);
+    const file = files.find((f) => f.startsWith("0089_"));
+    await scratch.exec(readFileSync(join(MIGRATIONS_DIR, file), "utf8"));
+    const after = await signatures();
+    assert(
+      after.join() ===
+        "record_order_payment(uuid,text,uuid),submit_material_submission(jsonb,text,date,uuid)",
+      `left: ${after}`,
+    );
+  } finally {
+    await scratch.close();
+  }
+});
 await expect("this database still holds the CURRENT definitions", async () => {
   // Guards the isolation above: if someone replays migrations into `db` again,
   // the post-Phase-19 marker disappears and this fails loudly.

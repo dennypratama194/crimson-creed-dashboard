@@ -326,6 +326,17 @@ Infrastructure → upgrade the project. The project is offline while it upgrades
 so back up and pick a quiet hour. The app change above softens the symptom; the
 upgrade is what removes it.
 
+## Release notes — leftover function versions (migration 0089)
+
+Drops two old overloads that production kept because 0053 and 0055 were applied
+there by hand without their drops: `submit_material_submission(jsonb, text, date)`
+and `record_order_payment(uuid, text)`. The app always calls the newer versions,
+so there is nothing to deploy with it and no order to follow. No data changes.
+
+1. `npx supabase migration list` against production; confirm only 0089 is
+   pending, then `npx supabase db push`.
+2. Check a material submission and recording an order payment.
+
 ## Guardrails in the repo
 
 - **`SUPABASE_ENV`** in every env file marks it `development` or `production`.
