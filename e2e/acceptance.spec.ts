@@ -33,9 +33,8 @@ test("full roleplay order lifecycle", async ({ page }) => {
   await signIn(page, MEMBER.username, MEMBER.password);
   await page.goto("/orders/new");
 
-  await page.getByLabel("Add an item").click();
-  await page.getByRole("option").first().click();
-  await page.getByLabel(/Quantity for/).fill("2");
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
+  await page.getByLabel(/^Quantity of/).fill("2");
 
   await page.getByRole("button", { name: "Place order" }).click();
   await page.waitForURL(/\/orders\/[0-9a-f-]+$/);

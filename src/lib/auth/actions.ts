@@ -100,14 +100,19 @@ export async function signIn(
     return { ok: false, error: GENERIC_SIGNIN_ERROR };
   }
 
-  // Block sign-in for members who are not ACTIVE (PRD §4).
-  const { data: member } = await supabase
+  // Block sign-in for members who are not ACTIVE (PRD §4). A failed read is not
+  // an inactive account: keep the session and let the (app) guard decide, since
+  // it reads the same row live on the next request. Signing out here would turn
+  // a healthy member away with the wrong reason, and cost them an attempt.
+  const { data: member, error: memberError } = await supabase
     .from("members")
     .select("status")
     .eq("user_id", data.user.id)
     .maybeSingle();
 
-  if (!member || member.status !== "ACTIVE") {
+  if (memberError) {
+    console.error("[sign-in] member status unavailable", memberError);
+  } else if (!member || member.status !== "ACTIVE") {
     await supabase.auth.signOut();
     return {
       ok: false,

@@ -15,7 +15,7 @@ test("a signed-out visitor is sent to /login, keeping the target", async ({
 test("an inactive member cannot sign in", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Username").fill("hugo_marsh");
-  await page.getByLabel("Password").fill("Crimson#hugo1");
+  await page.getByLabel("Password", { exact: true }).fill("Crimson#hugo1");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
     page.getByText("This account is inactive. Contact a Super Admin."),

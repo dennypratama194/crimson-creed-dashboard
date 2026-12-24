@@ -3,10 +3,10 @@
 import { brand } from "@/lib/brand";
 
 export default function GlobalError({
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <html lang="en">
@@ -27,7 +27,7 @@ export default function GlobalError({
             The application hit an unexpected error.
           </p>
           <button
-            onClick={reset}
+            onClick={retry}
             style={{
               borderRadius: 8,
               border: "none",

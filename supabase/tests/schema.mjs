@@ -3737,6 +3737,31 @@ await expect("EVERY function in public/app pins search_path", async () => {
     `unpinned: ${r.rows.map((x) => x.name).join(", ")}`,
   );
 });
+await expect("every policy calls its auth helper once per query", async () => {
+  // Bare, app.is_super_admin() runs for every row the query scans and reads
+  // members each time; (select app.is_super_admin()) runs once (0088). Postgres
+  // prints the wrapped form as ( SELECT app.is_super_admin() AS is_super_admin),
+  // so strip those and look for a call that is left over.
+  const r = await db.query(
+    `select c.relname || '.' || p.polname as name,
+            concat_ws(' ', pg_get_expr(p.polqual, p.polrelid),
+                           pg_get_expr(p.polwithcheck, p.polrelid)) as expr
+     from pg_policy p
+     join pg_class c on c.oid = p.polrelid
+     where c.relnamespace = 'public'::regnamespace`,
+  );
+  const WRAPPED = /\(\s*SELECT (?:app|auth)\.\w+\(\) AS \w+\)/g;
+  const calls = (expr) => /\b(?:app|auth)\.\w+\(/.test(expr);
+  assert(
+    r.rows.filter((p) => calls(p.expr)).length >= 36,
+    "fewer policies than expected call a helper — has the query stopped matching?",
+  );
+  const bare = r.rows.filter((p) => calls(p.expr.replace(WRAPPED, "")));
+  assert(
+    bare.length === 0,
+    `wrap the helper as (select …): ${bare.map((p) => p.name).join(", ")}`,
+  );
+});
 await expect("member-callable allowlist names real functions", async () => {
   const names = new Set(publicFns.map((f) => f.name));
   const stale = [...MEMBER_CALLABLE].filter((n) => !names.has(n));

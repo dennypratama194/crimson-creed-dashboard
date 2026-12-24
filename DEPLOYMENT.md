@@ -17,8 +17,8 @@ do locally can write to production.
 
 ## One-time: split into two projects
 
-1. **Create a new Supabase project** for production (Singapore region to match
-   `vercel.json`). Save the DB password.
+1. **Create a new Supabase project** for production (Tokyo region to match
+   `hnd1` in `vercel.json`). Save the DB password.
 
 2. **Point the CLI at it and push the schema:**
 
@@ -128,10 +128,17 @@ running new code against an old schema will break. So:
    npx supabase db push
    ```
 3. `npm run validate` and `npm run build`.
-4. **Back up production** before applying anything: Dashboard → Database →
-   Backups (confirm a recent backup exists, or create a manual one), or
-   `npx supabase db dump --linked -f prod-backup-$(date +%F).sql` while linked to
-   production.
+4. **Back up production** before applying anything. On a paid plan, confirm a
+   recent backup under Dashboard → Database → Backups; the Free plan has none.
+   Otherwise take a copy with the PostgreSQL 17 tools, using the Session pooler
+   string from the Dashboard's **Connect** button:
+   ```bash
+   pg_dump -Fc -n public -n app -n auth -n supabase_migrations \
+     -d "<session pooler URI>" -f ../prod-backup-$(date +%F).dump
+   ```
+   The file goes outside the repo because it holds member data and password
+   hashes. Item images live in Storage and are not in it. Do not rely on
+   `supabase db dump` alone: it saves the schema without a single row.
 5. Apply the **same** migrations to production **before** pushing the code that
    needs them (a Vercel deploy starts on push):
    ```bash
@@ -295,6 +302,29 @@ restore: the migration writes no data.
   these bound upstream traffic per instance, not globally — N busy instances can
   still make N upstream calls per window. Making it global would need a shared
   store (e.g. a KV cache); that is not part of this change.
+
+## Release notes — security upgrade and migration 0088
+
+| Change                                    | What it does                                                                                                                                                                                                                                                 | Undo                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| `0088_rls_once_per_query_and_write_races` | Policies look up the caller once per query instead of once per row. `adjust_inventory` counts under a row lock. `submit_material_submission` refuses a month that was confirmed while it was running. No table, column, data, signature or grant is changed. | A forward migration restoring the previous bodies. |
+| Next.js 16.5.3, `sharp`, `undici`, `zod`  | Clears every known advisory, including a denial of service on any app with a Server Action.                                                                                                                                                                  | Redeploy the previous build.                       |
+| Sign-in and the error pages               | A failed status read no longer tells an active member they are inactive, and "Try again" fetches again instead of re-rendering the same failure.                                                                                                             | Redeploy the previous build.                       |
+
+**Order.** The app and 0088 do not depend on each other, so either can go first.
+0088 takes a brief lock on each table and finishes in milliseconds.
+
+1. Back up production (step 4 of "Every time you add a feature" above).
+2. `npx supabase migration list` against production; confirm only 0088 is
+   pending, then `npx supabase db push`.
+3. Deploy the app. Check sign-in, a member's `/orders`, `/admin/audit`, a stock
+   "Set count" and a material submission.
+
+**Supabase platform.** Production has logged `PGRST303 JWT issued at future`
+since 23 September 2026. It is a PostgREST bug fixed in 14.18: Project Settings →
+Infrastructure → upgrade the project. The project is offline while it upgrades,
+so back up and pick a quiet hour. The app change above softens the symptom; the
+upgrade is what removes it.
 
 ## Guardrails in the repo
 

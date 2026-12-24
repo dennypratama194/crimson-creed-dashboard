@@ -1,7 +1,7 @@
 /**
  * Concurrency regression suite: the production assignment board (0074), item
- * deletion (0076), auth throttle bucket creation (0078) and member mutation
- * quotas (0079).
+ * deletion (0076), auth throttle bucket creation (0078), member mutation quotas
+ * (0079), and stock counts and same-moment material filings (0088).
  *
  * WHY THIS IS A SEPARATE FILE FROM schema.mjs
  * -------------------------------------------
@@ -1047,6 +1047,153 @@ await expect("one member's burst does not spend another's quota", async () => {
     await c.end();
   }
 });
+
+// ── 12. a stock count is the final word on the shelf (0088) ───────────────
+console.log("\nStock count concurrency (0088)");
+
+/** A drawable stash item holding 50, stocked through the ledger. */
+async function countedItem(name) {
+  const item = (
+    await setup.query(
+      `insert into items (name, category, unit, price, stock_type, orderable, active)
+       values ($1, 'PRODUCT', 'UNIT', 0, 'RAW_MATERIAL', false, true) returning id`,
+      [name],
+    )
+  ).rows[0];
+  await actAs(setup, admin.user_id);
+  await setup.query(`select set_distribution_rate($1, 5)`, [item.id]);
+  await setup.query(`select record_inventory_movement($1, 'IN', 50)`, [
+    item.id,
+  ]);
+  return item.id;
+}
+/** What the shelf says, and what the movements behind it add up to. */
+const stockOf = async (itemId) =>
+  (
+    await setup.query(
+      `select i.current_quantity as shelf,
+              (select sum(m.quantity)::int from inventory_movements m
+               where m.item_id = i.item_id) as ledger
+       from inventory i where i.item_id = $1`,
+      [itemId],
+    )
+  ).rows[0];
+
+/** Runs `first` uncommitted, queues a count of 100 behind it, lets both land. */
+async function countBehind(itemId, first) {
+  const a = await asMember(admin);
+  const b = await asMember(admin2);
+  const probe = await connect();
+  try {
+    await a.query("begin");
+    await first(a);
+    const bPid = await pidOf(b);
+    const bDone = b.query(`select adjust_inventory($1, 100, 'count')`, [
+      itemId,
+    ]);
+    await waitUntilBlocked(probe, bPid);
+    await a.query("commit");
+    await bDone;
+  } finally {
+    await Promise.all([a.end(), b.end(), probe.end()]);
+  }
+}
+
+await expect(
+  "two admins counting 100 at once leave 100 on the shelf, not 150",
+  async () => {
+    const itemId = await countedItem("Counted Twice");
+    await countBehind(itemId, (a) =>
+      a.query(`select adjust_inventory($1, 100, 'count')`, [itemId]),
+    );
+    const { shelf, ledger } = await stockOf(itemId);
+    assert(shelf === 100, `shelf says ${shelf}, both admins counted 100`);
+    assert(ledger === shelf, `ledger ${ledger} disagrees with shelf ${shelf}`);
+  },
+);
+
+await expect("a count that waits out a draw still lands on 100", async () => {
+  const itemId = await countedItem("Counted Over A Draw");
+  await countBehind(itemId, (a) =>
+    a.query(`select issue_distribution($1, $2, 10, null)`, [m1.id, itemId]),
+  );
+  const { shelf, ledger } = await stockOf(itemId);
+  assert(shelf === 100, `shelf says ${shelf}, the admin counted 100`);
+  assert(ledger === shelf, `ledger ${ledger} disagrees with shelf ${shelf}`);
+});
+
+// ── 13. member and admin file the same month at the same moment (0088) ────
+console.log("\nSame-moment material filing (0088)");
+
+await expect(
+  "a member filing as an admin confirms it cannot reopen the month",
+  async () => {
+    // The month is already open, as it is for everyone after the first hand-in.
+    // Creating its row would make the member wait early and hide the race.
+    const month = (
+      await setup.query(
+        `insert into submission_periods (period_month)
+         values (date_trunc('month', current_date)::date)
+         on conflict (period_month) do update set period_month = excluded.period_month
+         returning period_month::text`,
+      )
+    ).rows[0].period_month;
+    const material = (
+      await setup.query(
+        `select id, inventory_item_id from submission_material_types
+         where active order by sort_order limit 1`,
+      )
+    ).rows[0];
+    const lines = JSON.stringify([
+      { material_type_id: material.id, quantity: 30 },
+    ]);
+    const before = (await stockOf(material.inventory_item_id)).shelf;
+
+    const a = await asMember(admin);
+    const b = await asMember(m1);
+    const probe = await connect();
+    try {
+      await a.query("begin");
+      await a.query(
+        `select submit_submission_for_member($1, $2::jsonb, $3::date, $4)`,
+        [m1.id, lines, month, admin.id],
+      );
+      const bPid = await pidOf(b);
+      const bDone = b
+        .query(
+          `select submit_material_submission($1::jsonb, null, $2::date, $3)`,
+          [lines, month, admin.id],
+        )
+        .then(
+          () => ({ ok: true }),
+          (err) => ({ ok: false, err }),
+        );
+      await waitUntilBlocked(probe, bPid);
+      await a.query("commit");
+      const r = await bDone;
+      assert(!r.ok, "the member reopened a month that is already in stock");
+      assert(/already confirmed/.test(r.err.message), r.err.message);
+    } finally {
+      await Promise.all([a.end(), b.end(), probe.end()]);
+    }
+
+    const filed = (
+      await setup.query(
+        `select s.status from member_submissions s
+         join submission_periods p on p.id = s.period_id
+         where s.member_id = $1 and p.period_month = $2::date`,
+        [m1.id, month],
+      )
+    ).rows;
+    assert(filed.length === 1, `${filed.length} filings for one month`);
+    assert(filed[0].status === "CONFIRMED", `status ${filed[0].status}`);
+    const after = (await stockOf(material.inventory_item_id)).shelf;
+    assert(
+      after - before === 30,
+      `30 handed in, stock moved ${after - before}`,
+    );
+  },
+);
 
 // ── summary ────────────────────────────────────────────────────────────────
 await setup.end();

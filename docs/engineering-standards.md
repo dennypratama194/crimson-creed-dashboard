@@ -179,6 +179,12 @@ list>)`. Past PostgREST's row cap (1000 on Supabase) the list came back
   means the row does not exist (or RLS hides it), and a malformed id from the
   URL is `null` before any query (`isUuid`). Never `data ?? 0` over an ignored
   `error` — an outage then renders as a zero balance or a 404.
+- **In a policy, write `(select app.is_super_admin())`, never the bare call.**
+  Bare, the helper runs for every row the query scans and reads `members` each
+  time, so a member's own order list got slower with everyone else's orders.
+  Wrapped, it runs once per query. Same for `app.current_member_id()`,
+  `app.is_active_member()` and `auth.uid()`. Migration 0088 has the numbers, and
+  `db:test` fails on a bare call.
 - **Justify an index with the query it serves.** Name the query shape in the
   migration comment. Do not add indexes speculatively — each one is paid for on
   every write.

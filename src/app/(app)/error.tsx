@@ -6,10 +6,10 @@ import { Button } from "@/components/ui/button";
 
 export default function AppError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -24,7 +24,7 @@ export default function AppError({
         The page hit an unexpected error. You can try again — if it keeps
         happening, let a Super Admin know.
       </p>
-      <Button onClick={reset}>Try again</Button>
+      <Button onClick={retry}>Try again</Button>
     </div>
   );
 }
