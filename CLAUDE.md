@@ -3,7 +3,6 @@
 # Crimson Creed Operations System — project rules
 
 The PRD (`Crimson_Creed_Operations_System_PRD.pdf`) is the source of truth.
-`IMPLEMENTATION_PLAN.md` tracks the agreed architecture and phase breakdown.
 
 `AGENTS.md`, imported above, carries the shared instructions every contributor
 and agent follows, and points at `docs/engineering-standards.md` for the

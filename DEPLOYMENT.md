@@ -148,14 +148,6 @@ running new code against an old schema will break. So:
 `npm run db:migrations` is a shortcut for `supabase migration list` against the
 currently-linked project.
 
-## `pending-migrations.sql` (superseded — do not run)
-
-A one-off catch-up script from September 2026 that bundled `0046 → 0052` for a
-single paste into the production SQL editor. Those migrations are in
-`supabase/migrations/` and have since been followed by `0053+`. Running it again
-would re-apply old function bodies outside the migration history. It is kept
-only as a record; use the normal workflow above for everything new.
-
 ## Release notes — hardening pass (migrations 0056–0058)
 
 All three are **additive** (new functions and indexes only; no table, column,

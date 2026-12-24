@@ -7,8 +7,7 @@ fictional in-game currency.
 
 The V1 PRD (`Crimson_Creed_Operations_System_PRD.pdf`) is referenced throughout
 the code and plans but is **not committed to this repository** — ask the owner
-for a copy. `IMPLEMENTATION_PLAN.md` records the agreed architecture, the phase
-breakdown and every deferred module; `CLAUDE.md` holds the working rules.
+for a copy. `CLAUDE.md` holds the working rules.
 
 ## What's built
 
@@ -36,7 +35,7 @@ breakdown and every deferred module; `CLAUDE.md` holds the working rules.
 **Deferred — not built:** production → inventory movements (14f), automatic
 cash posting from orders / payroll (15a), per-order supplier max-quantity or
 procurement (16a), material-type CRUD / material valuation (17a), member
-inventory requests. See `IMPLEMENTATION_PLAN.md`.
+inventory requests.
 
 Every multi-table write goes through an audited Postgres RPC; RLS is the final
 authorization boundary.
