@@ -322,7 +322,7 @@ restore: the migration writes no data.
 
 **Supabase platform.** Production has logged `PGRST303 JWT issued at future`
 since 23 September 2026. It is a PostgREST bug fixed in 14.18: Project Settings →
-Infrastructure → upgrade the project. The project is offline while it upgrades,
+General → Service versions → Upgrade project. The project is offline while it upgrades,
 so back up and pick a quiet hour. The app change above softens the symptom; the
 upgrade is what removes it.
 
