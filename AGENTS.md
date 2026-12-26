@@ -17,10 +17,9 @@ Production system. Read before changing anything.
   [`docs/engineering-standards.md`](docs/engineering-standards.md)
 - **Environment separation and the deploy runbook:**
   [`DEPLOYMENT.md`](DEPLOYMENT.md)
-- **Module-by-module domain detail and phase history:**
-  [`IMPLEMENTATION_PLAN.md`](IMPLEMENTATION_PLAN.md), and the PRD
-  (`Crimson_Creed_Operations_System_PRD.pdf`), which is the source of truth for
-  the product itself.
+- **Product requirements:** the PRD
+  (`Crimson_Creed_Operations_System_PRD.pdf`, not committed), which is the source
+  of truth for the product itself.
 
 Those are the source of truth. This file lists only what is short enough to be
 worth repeating.
@@ -46,8 +45,7 @@ cycle out of a chain.
 - **`src/lib/database.types.ts` is generated output.** Hand-authored RPC payload
   contracts live in `src/lib/db/contracts.ts`.
 - **Never run `db:push`, `db:seed`, or anything in `supabase/.temp/` against
-  production.** `pending-migrations.sql` at the repo root is superseded and must
-  not be run at all.
+  production.**
 - **Do not commit** unless asked.
 
 ## Required checks

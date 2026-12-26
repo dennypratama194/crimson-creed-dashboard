@@ -113,9 +113,6 @@ they depend on each other. This method does not record migration history; if
 you later switch to the CLI, mark them applied first with
 `npx supabase migration repair --status applied <version>`.
 
-Do **not** run `pending-migrations.sql` — it is a superseded one-off script
-(see `DEPLOYMENT.md`).
-
 ---
 
 ## 5. Seed development data
